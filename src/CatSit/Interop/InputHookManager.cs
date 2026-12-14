@@ -9,7 +9,8 @@ namespace CatSit.Interop;
 public sealed class InputHookManager : IDisposable
 {
     private readonly HookThread _hookThread = new();
-    private readonly BlockedMouseButtonState _blockedMouseButtons = new();
+    private readonly BlockedInputState<int> _keys = new();
+    private readonly BlockedInputState<MouseButton> _mouseButtons = new();
     private readonly Dispatcher _appDispatcher;
     private NativeMethods.HookProc? _keyboardProc;
     private NativeMethods.HookProc? _mouseProc;
@@ -117,21 +118,21 @@ public sealed class InputHookManager : IDisposable
         var hotkey = _toggleHotkey;
         if (hotkey is not null && !injected && vk == hotkey.Vk)
         {
-            if (isDown)
+            if (!isDown)
             {
-                if (_hotkeyTriggerDown) return (IntPtr)1;
-                if (HotkeyMatcher.Matches(hotkey, _modifierState, vk))
-                {
-                    _hotkeyTriggerDown = true;
-                    var nowLocked = ToggleLockOnHookThread();
-                    var toggled = HotkeyToggled;
-                    if (toggled is not null) _appDispatcher.BeginInvoke(toggled, nowLocked);
-                    return (IntPtr)1;
-                }
+                _hotkeyTriggerDown = false;
             }
             else if (_hotkeyTriggerDown)
             {
-                _hotkeyTriggerDown = false;
+                return (IntPtr)1;
+            }
+            else if (HotkeyMatcher.Matches(hotkey, _modifierState, vk))
+            {
+                _hotkeyTriggerDown = true;
+                _keys.ShouldSwallow(vk, isDown: true, blocking: true);
+                var nowLocked = ToggleLockOnHookThread();
+                var toggled = HotkeyToggled;
+                if (toggled is not null) _appDispatcher.BeginInvoke(toggled, nowLocked);
                 return (IntPtr)1;
             }
         }
@@ -141,7 +142,7 @@ public sealed class InputHookManager : IDisposable
             var info = new KeyEventInfo(vk, isDown, Environment.TickCount64, injected, ModifierTracker.CtrlOrAltHeld(_modifierState));
             _appDispatcher.BeginInvoke(handler, info);
         }
-        if (_blockKeyboard && !injected) return (IntPtr)1;
+        if (!injected && _keys.ShouldSwallow(vk, isDown, _blockKeyboard)) return (IntPtr)1;
         return NativeMethods.CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam);
     }
 
@@ -177,7 +178,7 @@ public sealed class InputHookManager : IDisposable
             var isDown = msg is NativeMethods.WM_LBUTTONDOWN or NativeMethods.WM_RBUTTONDOWN
                 or NativeMethods.WM_MBUTTONDOWN or NativeMethods.WM_XBUTTONDOWN;
             var blocking = _blockMouse && !injected;
-            var swallow = !injected && _blockedMouseButtons.ShouldSwallow(button.Value, isDown, blocking);
+            var swallow = !injected && _mouseButtons.ShouldSwallow(button.Value, isDown, _blockMouse);
             var handler = MouseEvent;
             if (handler is not null)
             {
@@ -192,7 +193,7 @@ public sealed class InputHookManager : IDisposable
                     if (blockedClick is not null) _appDispatcher.BeginInvoke(blockedClick, data.pt.X, data.pt.Y);
                 }
             }
-            if (swallow) return (IntPtr)1;
+            return swallow ? (IntPtr)1 : NativeMethods.CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam);
         }
         if (_blockMouse && !injected
             && (msg != NativeMethods.WM_MOUSEMOVE || !_allowMouseMovementWhileBlocked)) return (IntPtr)1;
