@@ -146,9 +146,11 @@ public sealed class InputHookManager : IDisposable
             }
         }
         PublishKey(vk, isDown, injected);
-        if (!injected && _keys.ShouldSwallow(vk, isDown, _blockKeyboard)) return (IntPtr)1;
+        if ((!injected || IsMediaKey(vk)) && _keys.ShouldSwallow(vk, isDown, _blockKeyboard)) return (IntPtr)1;
         return NativeMethods.CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam);
     }
+
+    private static bool IsMediaKey(int vk) => vk is >= NativeMethods.VK_VOLUME_MUTE and <= NativeMethods.VK_MEDIA_PLAY_PAUSE;
 
     private void ReleaseStaleKeys()
     {

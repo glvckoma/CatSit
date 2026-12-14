@@ -22,6 +22,9 @@ internal static class NativeMethods
     public const int WM_XBUTTONDOWN = 0x020B;
     public const int WM_XBUTTONUP = 0x020C;
 
+    public const int VK_VOLUME_MUTE = 0xAD;
+    public const int VK_MEDIA_PLAY_PAUSE = 0xB3;
+
     public const uint LLKHF_INJECTED = 0x10;
     public const uint LLMHF_INJECTED = 0x1;
 
