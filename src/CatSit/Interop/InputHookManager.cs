@@ -8,6 +8,8 @@ namespace CatSit.Interop;
 
 public sealed class InputHookManager : IDisposable
 {
+    private const int StaleKeyPollMs = 200;
+
     private readonly HookThread _hookThread = new();
     private readonly BlockedInputState<int> _keys = new();
     private readonly BlockedInputState<MouseButton> _mouseButtons = new();
@@ -16,6 +18,7 @@ public sealed class InputHookManager : IDisposable
     private NativeMethods.HookProc? _mouseProc;
     private IntPtr _keyboardHook;
     private IntPtr _mouseHook;
+    private DispatcherTimer? _staleKeyTimer;
     private volatile bool _blockKeyboard;
     private volatile bool _blockMouse;
     private volatile bool _hotkeyLocksKeyboard;
@@ -82,6 +85,11 @@ public sealed class InputHookManager : IDisposable
             var module = NativeMethods.GetModuleHandleW(null);
             _keyboardHook = NativeMethods.SetWindowsHookExW(NativeMethods.WH_KEYBOARD_LL, _keyboardProc, module, 0);
             _mouseHook = NativeMethods.SetWindowsHookExW(NativeMethods.WH_MOUSE_LL, _mouseProc, module, 0);
+            _staleKeyTimer = new DispatcherTimer(
+                TimeSpan.FromMilliseconds(StaleKeyPollMs),
+                DispatcherPriority.Normal,
+                (_, _) => ReleaseStaleKeys(),
+                Dispatcher.CurrentDispatcher);
         });
         if (_keyboardHook == IntPtr.Zero || _mouseHook == IntPtr.Zero)
         {
@@ -96,6 +104,7 @@ public sealed class InputHookManager : IDisposable
         _started = false;
         _hookThread.Dispatcher.Invoke(() =>
         {
+            _staleKeyTimer?.Stop();
             if (_keyboardHook != IntPtr.Zero) NativeMethods.UnhookWindowsHookEx(_keyboardHook);
             if (_mouseHook != IntPtr.Zero) NativeMethods.UnhookWindowsHookEx(_mouseHook);
             _keyboardHook = IntPtr.Zero;
@@ -136,14 +145,26 @@ public sealed class InputHookManager : IDisposable
                 return (IntPtr)1;
             }
         }
-        var handler = KeyEvent;
-        if (handler is not null)
-        {
-            var info = new KeyEventInfo(vk, isDown, Environment.TickCount64, injected, ModifierTracker.CtrlOrAltHeld(_modifierState));
-            _appDispatcher.BeginInvoke(handler, info);
-        }
+        PublishKey(vk, isDown, injected);
         if (!injected && _keys.ShouldSwallow(vk, isDown, _blockKeyboard)) return (IntPtr)1;
         return NativeMethods.CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam);
+    }
+
+    private void ReleaseStaleKeys()
+    {
+        foreach (var vk in _keys.ReleaseStale(key => NativeMethods.GetAsyncKeyState(key) < 0))
+        {
+            _modifierState = ModifierTracker.Update(_modifierState, vk, isDown: false);
+            PublishKey(vk, isDown: false, injected: false);
+        }
+    }
+
+    private void PublishKey(int vk, bool isDown, bool injected)
+    {
+        var handler = KeyEvent;
+        if (handler is null) return;
+        var info = new KeyEventInfo(vk, isDown, Environment.TickCount64, injected, ModifierTracker.CtrlOrAltHeld(_modifierState));
+        _appDispatcher.BeginInvoke(handler, info);
     }
 
     private bool ToggleLockOnHookThread()

@@ -36,7 +36,7 @@ public sealed class AudioService : IDisposable
     {
         if (wav.Length == 0) return;
         using var player = new SoundPlayer(new MemoryStream(WavFile.ApplyVolume(wav, _settings.Volume / 100.0)));
-        player.Play();
+        TryPlay(player);
     }
 
     public void PreviewFile(string path)
@@ -55,11 +55,16 @@ public sealed class AudioService : IDisposable
     private void Play(SoundPlayer? player)
     {
         if (!_settings.SoundsEnabled || player is null) return;
+        TryPlay(player);
+    }
+
+    private static void TryPlay(SoundPlayer player)
+    {
         try
         {
             player.Play();
         }
-        catch (InvalidOperationException)
+        catch (Exception e) when (e is InvalidOperationException or FileFormatException)
         {
         }
     }

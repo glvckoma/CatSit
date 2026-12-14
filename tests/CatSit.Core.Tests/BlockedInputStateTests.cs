@@ -50,6 +50,35 @@ public class BlockedInputStateTests
     }
 
     [Fact]
+    public void MissedRelease_IsReportedOnlyAfterTwoChecks()
+    {
+        var state = new BlockedInputState<int>();
+        state.ShouldSwallow(Ctrl, isDown: true, blocking: false);
+        Assert.Empty(state.ReleaseStale(_ => false));
+        Assert.Equal([Ctrl], state.ReleaseStale(_ => false));
+        Assert.Empty(state.ReleaseStale(_ => false));
+    }
+
+    [Fact]
+    public void KeyStillDown_IsNotReleased()
+    {
+        var state = new BlockedInputState<int>();
+        state.ShouldSwallow(Ctrl, isDown: true, blocking: false);
+        Assert.Empty(state.ReleaseStale(_ => true));
+        Assert.Empty(state.ReleaseStale(_ => true));
+    }
+
+    [Fact]
+    public void PressBetweenChecks_RestartsTheStaleCount()
+    {
+        var state = new BlockedInputState<int>();
+        state.ShouldSwallow(Ctrl, isDown: true, blocking: false);
+        state.ReleaseStale(_ => false);
+        state.ShouldSwallow(Ctrl, isDown: true, blocking: false);
+        Assert.Empty(state.ReleaseStale(_ => false));
+    }
+
+    [Fact]
     public void Inputs_AreTrackedIndependently()
     {
         var state = new BlockedInputState<MouseButton>();

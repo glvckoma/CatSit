@@ -128,13 +128,13 @@ public sealed class LockController
 
     private void OnKeyEvent(KeyEventInfo e)
     {
-        if (!_settings.DetectKeyboardInput || !Accepting()) return;
+        if (!_settings.DetectKeyboardInput || (e.IsDown && !Accepting())) return;
         Handle(_keyboardDetector.Observe(e));
     }
 
     private void OnMouseEvent(MouseEventInfo e)
     {
-        if (!_settings.DetectMouseInput || !Accepting()) return;
+        if (!_settings.DetectMouseInput || (e.IsDown && !Accepting())) return;
         Handle(_mouseDetector.Observe(e));
     }
 
