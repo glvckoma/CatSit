@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+
+PackageIdentifier: glvckoma.CatSit
+PackageVersion: 0.1.1
+InstallerType: inno
+Scope: user
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
+UpgradeBehavior: install
+ReleaseDate: 2026-12-21
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/glvckoma/CatSit/releases/download/v0.1.1/CatSit-Setup-0.1.1.exe
+    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+ManifestType: installer
+ManifestVersion: 1.10.0

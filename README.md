@@ -50,7 +50,7 @@ Requires the .NET 10 SDK.
 git clone https://github.com/glvckoma/CatSit.git
 cd CatSit
 dotnet build CatSit.sln -c Release
-dotnet test tests/CatSit.Core.Tests
+dotnet test tests/CatSit.Core.Tests/CatSit.Core.Tests.csproj -c Release
 ```
 
 Publish a self-contained single-file build yourself:
@@ -110,6 +110,15 @@ All audio is synthesized at runtime; no `.wav` files are shipped. Lock sound (Ch
 ## Updates
 
 CatSit checks GitHub Releases once per launch unless you turn automatic checks off. You can also check manually under Settings > General. CatSit always asks before downloading anything: Download now, Remind me later, or Skip this version. Nothing installs itself without you saying so.
+
+## Known limitations
+
+- Windows opened as administrator may not be blocked, because CatSit runs without elevation.
+- Input injected by other software, such as macro tools, is not blocked.
+- Extra mouse buttons 4 and 5 never reach the keyboard hook, so CatSit cannot block them.
+- Ctrl+Alt+Delete always works.
+
+Release notes for each version are in [docs/release-notes](docs/release-notes).
 
 ## What it does to your machine
 
